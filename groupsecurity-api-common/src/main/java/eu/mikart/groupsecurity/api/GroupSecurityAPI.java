@@ -3,6 +3,9 @@ package eu.mikart.groupsecurity.api;
 import eu.mikart.groupsecurity.antibot.api.RiskSignalProvider;
 import eu.mikart.groupsecurity.antibot.api.TrustModifierProvider;
 import eu.mikart.groupsecurity.api.analytics.PluginAnalytics;
+import eu.mikart.groupsecurity.api.event.GroupSecurityEvent;
+import eu.mikart.groupsecurity.api.event.GroupSecurityEventListener;
+import eu.mikart.groupsecurity.api.event.GroupSecurityEventRegistration;
 import eu.mikart.groupsecurity.user.User;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
@@ -10,7 +13,10 @@ import org.jetbrains.annotations.NotNull;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
 
 /**
  * Entry point for integrations with a running GroupSecurity plugin.
@@ -34,6 +40,7 @@ public class GroupSecurityAPI {
 	@ApiStatus.Internal
 	protected static volatile GroupSecurityAPI instance;
 	private final Backend backend;
+	private final CopyOnWriteArrayList<GroupSecurityEventListener> eventListeners = new CopyOnWriteArrayList<>();
 
 	/**
 	 * Creates a facade for a platform runtime.
@@ -153,13 +160,25 @@ public class GroupSecurityAPI {
 	}
 
 	/**
+	 * Publishes the generic API binding during platform startup.
+	 *
+	 * @param backend the runtime adapter
+	 */
+	@ApiStatus.Internal
+	public static void register(@NotNull Backend backend) {
+		instance = new GroupSecurityAPI(Objects.requireNonNull(backend, "backend"));
+	}
+
+	/**
 	 * Clears the published API during host shutdown.
 	 *
 	 * @since 1.0
 	 */
 	@ApiStatus.Internal
 	public static void unregister() {
+		GroupSecurityAPI current = instance;
 		instance = null;
+		if (current != null) current.eventListeners.clear();
 	}
 
 	/**
@@ -277,6 +296,54 @@ public class GroupSecurityAPI {
 	 */
 	public void unregisterTrustModifierProvider(@NotNull TrustModifierProvider provider) {
 		backend.unregisterTrustModifierProvider(provider);
+	}
+
+	/**
+	 * Registers a listener for GroupSecurity player lifecycle events.
+	 * <p>Callbacks run on the thread that caused the event. They may run on a
+	 * server thread or an asynchronous packet thread, depending on the operation.
+	 * Schedule platform operations on the appropriate thread.
+	 *
+	 * @param listener the listener to register
+	 * @return a handle that removes the listener when closed
+	 * @throws NullPointerException if the listener is {@code null}
+	 */
+	@NotNull
+	public GroupSecurityEventRegistration registerEventListener(@NotNull GroupSecurityEventListener listener) {
+		GroupSecurityEventListener registered = Objects.requireNonNull(listener, "listener");
+		eventListeners.add(registered);
+		AtomicBoolean closed = new AtomicBoolean();
+		return () -> {
+			if (closed.compareAndSet(false, true)) eventListeners.remove(registered);
+		};
+	}
+
+	/**
+	 * Removes a listener from GroupSecurity player lifecycle events.
+	 *
+	 * @param listener the listener to remove
+	 */
+	public void unregisterEventListener(@NotNull GroupSecurityEventListener listener) {
+		eventListeners.remove(Objects.requireNonNull(listener, "listener"));
+	}
+
+	/**
+	 * Delivers an event to listeners registered on the active API instance.
+	 *
+	 * @param event the event to publish
+	 * @param errorHandler handles a listener failure without interrupting the host operation
+	 */
+	@ApiStatus.Internal
+	public static void publishEvent(@NotNull GroupSecurityEvent event, @NotNull Consumer<RuntimeException> errorHandler) {
+		GroupSecurityAPI current = instance;
+		if (current == null) return;
+		for (GroupSecurityEventListener listener : current.eventListeners) {
+			try {
+				listener.onEvent(event);
+			} catch (RuntimeException exception) {
+				errorHandler.accept(exception);
+			}
+		}
 	}
 
 	/**
