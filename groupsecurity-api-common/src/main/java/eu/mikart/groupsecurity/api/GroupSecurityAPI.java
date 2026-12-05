@@ -2,6 +2,7 @@ package eu.mikart.groupsecurity.api;
 
 import eu.mikart.groupsecurity.antibot.api.RiskSignalProvider;
 import eu.mikart.groupsecurity.antibot.api.TrustModifierProvider;
+import eu.mikart.groupsecurity.api.analytics.PlayerFields;
 import eu.mikart.groupsecurity.api.analytics.PluginAnalytics;
 import eu.mikart.groupsecurity.api.event.GroupSecurityEvent;
 import eu.mikart.groupsecurity.api.event.GroupSecurityEventListener;
@@ -9,6 +10,7 @@ import eu.mikart.groupsecurity.api.event.GroupSecurityEventRegistration;
 import eu.mikart.groupsecurity.user.User;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.Objects;
 import java.util.Optional;
@@ -17,6 +19,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 /**
  * Entry point for integrations with a running GroupSecurity plugin.
@@ -128,6 +131,12 @@ public class GroupSecurityAPI {
 	@NotNull
 	public PluginAnalytics.Tab registerAnalyticsTab(@NotNull PluginAnalytics.TabDefinition definition) {
 		return PluginAnalytics.register(definition);
+	}
+
+	/** @see PlayerFields#register(String, String, Function) */
+	@NotNull
+	public PlayerFields.Registration registerPlayerField(String id, String label, Function<UUID, @Nullable String> provider) {
+		return PlayerFields.register(id, label, provider);
 	}
 
 	/**
