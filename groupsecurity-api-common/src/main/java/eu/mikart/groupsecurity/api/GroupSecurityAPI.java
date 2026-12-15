@@ -4,6 +4,8 @@ import eu.mikart.groupsecurity.antibot.api.RiskSignalProvider;
 import eu.mikart.groupsecurity.antibot.api.TrustModifierProvider;
 import eu.mikart.groupsecurity.api.analytics.PlayerFields;
 import eu.mikart.groupsecurity.api.analytics.PluginAnalytics;
+import eu.mikart.groupsecurity.api.dashboard.DashboardExtensions;
+import eu.mikart.groupsecurity.api.punishment.PunishmentFeed;
 import eu.mikart.groupsecurity.api.event.GroupSecurityEvent;
 import eu.mikart.groupsecurity.api.event.GroupSecurityEventListener;
 import eu.mikart.groupsecurity.api.event.GroupSecurityEventRegistration;
@@ -43,6 +45,7 @@ public class GroupSecurityAPI {
 	@ApiStatus.Internal
 	protected static volatile GroupSecurityAPI instance;
 	private final Backend backend;
+	private final DashboardExtensions dashboard = new DashboardExtensions();
 	private final CopyOnWriteArrayList<GroupSecurityEventListener> eventListeners = new CopyOnWriteArrayList<>();
 
 	/**
@@ -66,6 +69,15 @@ public class GroupSecurityAPI {
 		 * @return {@code true} once data is ready
 		 */
 		boolean isLoaded();
+
+		/**
+		 * Opens a punishment feed in the runtime.
+		 * @param source validated source ID
+		 * @return the runtime's punishment feed
+		 */
+		default PunishmentFeed punishmentFeed(String source) {
+			throw new UnsupportedOperationException("Punishment feeds are unavailable");
+		}
 
 		/**
 		 * Looks up a user by identifier.
@@ -120,6 +132,26 @@ public class GroupSecurityAPI {
 	}
 
 	/**
+	 * Accesses the host dashboard registry.
+	 * @return dashboard extensions for the current host
+	 */
+	public DashboardExtensions dashboard() {
+		return dashboard;
+	}
+
+	/**
+	 * Opens a punishment feed under a stable, plugin-owned source ID.
+	 * Use the same ID on servers sharing GroupSecurity storage.
+	 *
+	 * @param source stable identifier owned by the publishing plugin
+	 * @return the source's feed
+	 */
+	public PunishmentFeed punishmentFeed(String source) {
+		PunishmentFeed.validateId(source);
+		return backend.punishmentFeed(source);
+	}
+
+	/**
 	 * Publishes a tab on the running analytics dashboard.
 	 *
 	 * @param definition the validated tab definition
@@ -130,10 +162,18 @@ public class GroupSecurityAPI {
 	 */
 	@NotNull
 	public PluginAnalytics.Tab registerAnalyticsTab(@NotNull PluginAnalytics.TabDefinition definition) {
-		return PluginAnalytics.register(definition);
+		return dashboard().registerTab(definition);
 	}
 
-	/** @see PlayerFields#register(String, String, Function) */
+	/**
+	 * Registers a profile field using the original single-player provider.
+	 *
+	 * @param id plugin-qualified field ID
+	 * @param label display label
+	 * @param provider callback for the player's field value
+	 * @return a handle that removes the field
+	 * @see PlayerFields#register(String, String, Function)
+	 */
 	@NotNull
 	public PlayerFields.Registration registerPlayerField(String id, String label, Function<UUID, @Nullable String> provider) {
 		return PlayerFields.register(id, label, provider);
@@ -187,7 +227,10 @@ public class GroupSecurityAPI {
 	public static void unregister() {
 		GroupSecurityAPI current = instance;
 		instance = null;
-		if (current != null) current.eventListeners.clear();
+		if (current != null) {
+			current.dashboard.shutdown();
+			current.eventListeners.clear();
+		}
 	}
 
 	/**
