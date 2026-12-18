@@ -14,6 +14,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public final class DashboardExtensions {
     private static final int MAX_FIELDS = 64;
     private final Map<String, PlayerField> fields = new LinkedHashMap<>();
+    private final Map<String, PlayerInventory> inventories = new LinkedHashMap<>();
     private boolean closed;
 
     /** Creates the extension registry for a host. */
@@ -65,11 +66,44 @@ public final class DashboardExtensions {
         return List.copyOf(fields.values());
     }
 
+    /**
+     * Registers an inventory history panel on player profiles. Providers run on
+     * request workers and may return pending work from their own executor.
+     *
+     * @param inventory panel metadata and providers
+     * @return a handle that removes the panel
+     * @throws IllegalStateException if the registry has stopped or reached its limit
+     * @throws IllegalArgumentException if the ID is already registered
+     */
+    public synchronized Registration registerPlayerInventory(PlayerInventory inventory) {
+        requireOpen();
+        Objects.requireNonNull(inventory, "inventory");
+        if (inventories.size() >= 16) throw new IllegalStateException("Inventory panel limit reached");
+        if (inventories.putIfAbsent(inventory.id(), inventory) != null) {
+            throw new IllegalArgumentException("Inventory panel already registered: " + inventory.id());
+        }
+        return () -> {
+            synchronized (this) {
+                if (inventories.get(inventory.id()) == inventory) inventories.remove(inventory.id());
+            }
+        };
+    }
+
+    /**
+     * Lists the current inventory panels.
+     * @return an immutable copy of the registered panels
+     */
+    @ApiStatus.Internal
+    public synchronized List<PlayerInventory> playerInventories() {
+        return List.copyOf(inventories.values());
+    }
+
     /** Clears registrations when the host stops. */
     @ApiStatus.Internal
     public synchronized void shutdown() {
         closed = true;
         fields.clear();
+        inventories.clear();
     }
 
     private void requireOpen() {
