@@ -5,6 +5,7 @@ import eu.mikart.groupsecurity.antibot.api.TrustModifierProvider;
 import eu.mikart.groupsecurity.api.analytics.PlayerFields;
 import eu.mikart.groupsecurity.api.analytics.PluginAnalytics;
 import eu.mikart.groupsecurity.api.dashboard.DashboardExtensions;
+import eu.mikart.groupsecurity.api.discord.DiscordBridge;
 import eu.mikart.groupsecurity.api.punishment.PunishmentFeed;
 import eu.mikart.groupsecurity.api.event.GroupSecurityEvent;
 import eu.mikart.groupsecurity.api.event.GroupSecurityEventListener;
@@ -46,6 +47,7 @@ public class GroupSecurityAPI {
 	protected static volatile GroupSecurityAPI instance;
 	private final Backend backend;
 	private final DashboardExtensions dashboard = new DashboardExtensions();
+	private final DiscordBridge discord;
 	private final CopyOnWriteArrayList<GroupSecurityEventListener> eventListeners = new CopyOnWriteArrayList<>();
 
 	/**
@@ -56,6 +58,7 @@ public class GroupSecurityAPI {
 	@ApiStatus.Internal
 	protected GroupSecurityAPI(Backend backend) {
 		this.backend = Objects.requireNonNull(backend);
+		this.discord = new DiscordBridge(Objects.requireNonNull(backend.discordOperations(), "discordOperations"));
 	}
 
 	/**
@@ -69,6 +72,44 @@ public class GroupSecurityAPI {
 		 * @return {@code true} once data is ready
 		 */
 		boolean isLoaded();
+
+		/**
+		 * Provides the runtime operations backing {@link DiscordBridge}.
+		 * @return the runtime's Discord bridge operations
+		 */
+		default DiscordBridge.Operations discordOperations() {
+			return new DiscordBridge.Operations() {
+				@Override
+				public boolean isInternalBotRunning() {
+					return false;
+				}
+
+				@Override
+				public CompletableFuture<DiscordBridge.ActionResult> executeAction(DiscordBridge.ActionRequest request) {
+					return CompletableFuture.completedFuture(new DiscordBridge.ActionResult(false, "Unavailable", "Discord bridge actions are unavailable."));
+				}
+
+				@Override
+				public CompletableFuture<Optional<UUID>> getLinkedMinecraftUuid(String discordUserId) {
+					return CompletableFuture.completedFuture(Optional.empty());
+				}
+
+				@Override
+				public CompletableFuture<Optional<String>> getLinkedDiscordId(UUID minecraftUuid) {
+					return CompletableFuture.completedFuture(Optional.empty());
+				}
+
+				@Override
+				public CompletableFuture<DiscordBridge.ActionResult> linkAccount(String code, String discordUserId, @Nullable String actorName) {
+					return CompletableFuture.completedFuture(new DiscordBridge.ActionResult(false, "Unavailable", "Discord account linking is unavailable."));
+				}
+
+				@Override
+				public CompletableFuture<DiscordBridge.ActionResult> unlinkByDiscordId(String discordUserId, @Nullable String actorName) {
+					return CompletableFuture.completedFuture(new DiscordBridge.ActionResult(false, "Unavailable", "Discord account unlinking is unavailable."));
+				}
+			};
+		}
 
 		/**
 		 * Opens a punishment feed in the runtime.
@@ -137,6 +178,18 @@ public class GroupSecurityAPI {
 	 */
 	public DashboardExtensions dashboard() {
 		return dashboard;
+	}
+
+	/**
+	 * Accesses the external Discord bot bridge.
+	 * <p>Use this to offload GroupSecurity alerts, buttons, overflow menu items, and
+	 * account linking to DiscordSRV or a custom bot without enabling the built-in bot.
+	 *
+	 * @return the Discord bridge for the current host
+	 */
+	@NotNull
+	public DiscordBridge discord() {
+		return discord;
 	}
 
 	/**
@@ -229,6 +282,7 @@ public class GroupSecurityAPI {
 		instance = null;
 		if (current != null) {
 			current.dashboard.shutdown();
+			current.discord.shutdown();
 			current.eventListeners.clear();
 		}
 	}
