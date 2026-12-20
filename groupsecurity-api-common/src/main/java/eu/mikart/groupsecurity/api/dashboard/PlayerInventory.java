@@ -116,9 +116,15 @@ public record PlayerInventory(String id, String title, History history, Contents
      * @param name display name
      * @param amount stack count
      * @param details item lore and other display lines
+     * @param textureKey optional namespaced texture/model key (defaults to {@code material} when null)
      */
-    public record Slot(int index, String material, String name, int amount, List<String> details) {
+    public record Slot(int index, String material, String name, int amount, List<String> details, @Nullable String textureKey) {
         /** Copies the item display lines. */
         public Slot { details = List.copyOf(details); }
+
+        /** Backwards-compatible constructor using {@code material} as the texture key. */
+        public Slot(int index, String material, String name, int amount, List<String> details) {
+            this(index, material, name, amount, details, null);
+        }
     }
 }

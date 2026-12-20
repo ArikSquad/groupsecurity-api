@@ -2,6 +2,7 @@ package eu.mikart.groupsecurity.api.dashboard;
 
 import eu.mikart.groupsecurity.api.analytics.PluginAnalytics;
 import org.jetbrains.annotations.ApiStatus;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -13,8 +14,10 @@ import java.util.concurrent.atomic.AtomicBoolean;
 /** Plugin contributions to the GroupSecurity dashboard. Close registrations on plugin disable. */
 public final class DashboardExtensions {
     private static final int MAX_FIELDS = 64;
+    private static final int MAX_TEXTURE_PROVIDERS = 32;
     private final Map<String, PlayerField> fields = new LinkedHashMap<>();
     private final Map<String, PlayerInventory> inventories = new LinkedHashMap<>();
+    private final Map<String, ItemTextureProvider> textureProviders = new LinkedHashMap<>();
     private boolean closed;
 
     /** Creates the extension registry for a host. */
@@ -98,12 +101,50 @@ public final class DashboardExtensions {
         return List.copyOf(inventories.values());
     }
 
+    /**
+     * Registers an item texture provider for dashboard item grids and inventory viewers.
+     *
+     * @param id plugin-qualified provider identifier (e.g. {@code mikart:pack})
+     * @param provider resolver invoked on demand when a texture is requested
+     * @return a handle that removes the provider
+     * @throws IllegalStateException if the registry has stopped or reached its limit
+     * @throws IllegalArgumentException if the ID is invalid or already registered
+     */
+    public synchronized Registration registerItemTextureProvider(String id, ItemTextureProvider provider) {
+        requireOpen();
+        Objects.requireNonNull(provider, "provider");
+        if (id == null || !id.matches("[a-z0-9_.-]{1,48}:[a-z0-9_.-]{1,48}")) {
+            throw new IllegalArgumentException("Invalid texture provider ID");
+        }
+        if (textureProviders.size() >= MAX_TEXTURE_PROVIDERS) {
+            throw new IllegalStateException("Texture provider limit reached");
+        }
+        if (textureProviders.putIfAbsent(id, provider) != null) {
+            throw new IllegalArgumentException("Texture provider already registered: " + id);
+        }
+        return () -> {
+            synchronized (this) {
+                if (textureProviders.get(id) == provider) textureProviders.remove(id);
+            }
+        };
+    }
+
+    /**
+     * Lists the current item texture providers in registration order.
+     * @return an immutable copy of the registered providers
+     */
+    @ApiStatus.Internal
+    public synchronized List<ItemTextureProvider> itemTextureProviders() {
+        return List.copyOf(textureProviders.values());
+    }
+
     /** Clears registrations when the host stops. */
     @ApiStatus.Internal
     public synchronized void shutdown() {
         closed = true;
         fields.clear();
         inventories.clear();
+        textureProviders.clear();
     }
 
     private void requireOpen() {
@@ -114,6 +155,8 @@ public final class DashboardExtensions {
     public enum Placement {
         /** Individual player profile. */
         PROFILE,
+        /** Individual player profile statistics section only (never shown in the player directory). */
+        STATISTICS,
         /** Player directory column. */
         DIRECTORY,
         /** Individual profile and directory column. */
@@ -137,8 +180,18 @@ public final class DashboardExtensions {
      * @param placement views where this field appears
      * @param access permission required to access the field
      * @param values provider for the requested player IDs
+     * @param untrusted whether the value comes from an untrusted or self-reported source (e.g. vanilla statistics)
+     * @param source optional short label describing where the value originates
      */
-    public record PlayerField(String id, String label, Placement placement, Access access, PlayerValues values) {
+    public record PlayerField(
+        String id,
+        String label,
+        Placement placement,
+        Access access,
+        PlayerValues values,
+        boolean untrusted,
+        @Nullable String source
+    ) {
         /** Validates the field definition. */
         public PlayerField {
             if (id == null || !id.matches("[a-z0-9_.-]{1,48}:[a-z0-9_.-]{1,48}")
@@ -148,6 +201,14 @@ public final class DashboardExtensions {
             Objects.requireNonNull(placement, "placement");
             Objects.requireNonNull(access, "access");
             Objects.requireNonNull(values, "values");
+            if (source != null && source.length() > 96) {
+                source = source.substring(0, 96);
+            }
+        }
+
+        /** Backwards-compatible constructor for trusted fields without an explicit source label. */
+        public PlayerField(String id, String label, Placement placement, Access access, PlayerValues values) {
+            this(id, label, placement, access, values, false, null);
         }
     }
 
