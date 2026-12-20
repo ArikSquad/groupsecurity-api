@@ -5,6 +5,7 @@ import eu.mikart.groupsecurity.antibot.api.TrustModifierProvider;
 import eu.mikart.groupsecurity.api.analytics.PlayerFields;
 import eu.mikart.groupsecurity.api.analytics.PluginAnalytics;
 import eu.mikart.groupsecurity.api.dashboard.DashboardExtensions;
+import eu.mikart.groupsecurity.api.flags.FeatureFlags;
 import eu.mikart.groupsecurity.api.discord.DiscordBridge;
 import eu.mikart.groupsecurity.api.punishment.PunishmentFeed;
 import eu.mikart.groupsecurity.api.event.GroupSecurityEvent;
@@ -170,6 +171,14 @@ public class GroupSecurityAPI {
 		 * @param provider the provider to remove
 		 */
 		void unregisterTrustModifierProvider(TrustModifierProvider provider);
+
+		/**
+		 * Returns the host service for plugin-owned feature flags.
+		 * @return the runtime service
+		 */
+		default FeatureFlags featureFlags() {
+			throw new UnsupportedOperationException("Feature flags are unavailable");
+		}
 	}
 
 	/**
@@ -178,6 +187,14 @@ public class GroupSecurityAPI {
 	 */
 	public DashboardExtensions dashboard() {
 		return dashboard;
+	}
+
+	/**
+	 * Registers and reads runtime release policies for plugin-owned features.
+	 * @return the feature flag service
+	 */
+	public FeatureFlags featureFlags() {
+		return backend.featureFlags();
 	}
 
 	/**

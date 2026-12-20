@@ -122,7 +122,14 @@ public record PlayerInventory(String id, String title, History history, Contents
         /** Copies the item display lines. */
         public Slot { details = List.copyOf(details); }
 
-        /** Backwards-compatible constructor using {@code material} as the texture key. */
+        /**
+         * Creates a slot using {@code material} as the texture key.
+         * @param index slot number
+         * @param material namespaced Minecraft material key
+         * @param name display name
+         * @param amount stack count
+         * @param details item lore and other display lines
+         */
         public Slot(int index, String material, String name, int amount, List<String> details) {
             this(index, material, name, amount, details, null);
         }

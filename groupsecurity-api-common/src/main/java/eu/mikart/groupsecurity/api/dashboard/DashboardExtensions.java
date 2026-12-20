@@ -206,7 +206,14 @@ public final class DashboardExtensions {
             }
         }
 
-        /** Backwards-compatible constructor for trusted fields without an explicit source label. */
+        /**
+         * Creates a trusted field without an explicit source label.
+         * @param id field key
+         * @param label visible field or column name
+         * @param placement views where the field appears
+         * @param access permission required to access the field
+         * @param values provider for the requested player IDs
+         */
         public PlayerField(String id, String label, Placement placement, Access access, PlayerValues values) {
             this(id, label, placement, access, values, false, null);
         }

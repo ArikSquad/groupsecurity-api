@@ -28,6 +28,7 @@ public interface ItemTextureProvider {
      * @param redirectUrl external image URL, or null when {@code bytes} are provided
      */
     record Texture(byte @Nullable [] bytes, @Nullable String contentType, @Nullable String redirectUrl) {
+        /** Validates the texture and copies any supplied image bytes. */
         public Texture {
             if ((bytes == null || bytes.length == 0) && (redirectUrl == null || redirectUrl.isBlank())) {
                 throw new IllegalArgumentException("Texture must provide either image bytes or a redirect URL");
@@ -38,21 +39,38 @@ public interface ItemTextureProvider {
             }
         }
 
-        /** Creates a PNG texture from raw bytes. */
+        /**
+         * Creates a PNG texture from raw bytes.
+         * @param bytes PNG image bytes
+         * @return the texture
+         */
         public static Texture png(byte[] bytes) {
             return new Texture(Objects.requireNonNull(bytes, "bytes"), "image/png", null);
         }
 
-        /** Creates a texture backed by raw bytes and an explicit MIME type. */
+        /**
+         * Creates a texture backed by raw bytes and an explicit MIME type.
+         * @param bytes image bytes
+         * @param contentType image MIME type
+         * @return the texture
+         */
         public static Texture of(byte[] bytes, String contentType) {
             return new Texture(Objects.requireNonNull(bytes, "bytes"), Objects.requireNonNull(contentType, "contentType"), null);
         }
 
-        /** Creates a texture that redirects the browser to an external URL. */
+        /**
+         * Creates a texture that redirects the browser to an external URL.
+         * @param redirectUrl external image URL
+         * @return the texture
+         */
         public static Texture url(String redirectUrl) {
             return new Texture(null, null, Objects.requireNonNull(redirectUrl, "redirectUrl"));
         }
 
+        /**
+         * Returns a copy of the image bytes.
+         * @return image bytes or null for a redirect
+         */
         @Override
         public byte @Nullable [] bytes() {
             return bytes == null ? null : bytes.clone();
