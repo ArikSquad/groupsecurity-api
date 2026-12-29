@@ -2,7 +2,7 @@ import org.gradle.external.javadoc.StandardJavadocDocletOptions
 
 subprojects {
     group = "eu.mikart"
-    version = "1.4.0"
+    version = "1.5.0"
 
     apply(plugin = "java-library")
     apply(plugin = "maven-publish")

@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
@@ -604,21 +605,84 @@ public final class PluginAnalytics {
      * @param label display label
      * @param columns ordered list of one to 32 columns
      * @param query callback used to read pages
+     * @param charts charts drawn from the rows of each page
      */
-    public record HistoricalTable(String label, List<Column> columns, TableQuery query) {
+    public record HistoricalTable(String label, List<Column> columns, TableQuery query, List<TableChart> charts) {
+        /**
+         * Creates a table without predefined charts.
+         * @param label display label
+         * @param columns ordered table columns
+         * @param query callback used to read pages
+         */
+        public HistoricalTable(String label, List<Column> columns, TableQuery query) {
+            this(label, columns, query, List.of());
+        }
+
         /**
          * Creates a validated historical table.
          *
          * @param label display label
          * @param columns ordered list of one to 32 columns
          * @param query callback used to read pages
-         * @throws IllegalArgumentException if the display label or column count is invalid
+         * @param charts charts drawn from the rows of each page
+         * @throws IllegalArgumentException if the label, columns or charts are invalid
          */
         public HistoricalTable {
             checkText(label, 80);
             columns = List.copyOf(columns);
             if (columns.isEmpty() || columns.size() > 32) throw new IllegalArgumentException("Invalid columns");
             Objects.requireNonNull(query);
+            charts = List.copyOf(charts);
+            if (charts.size() > 8) throw new IllegalArgumentException("Too many charts");
+            for (TableChart chart : charts) {
+                int count = columns.size();
+                if (chart.categoryColumn() >= count || chart.groupColumn() != null && chart.groupColumn() >= count
+                    || chart.valueColumns().stream().anyMatch(index -> index >= count)) {
+                    throw new IllegalArgumentException("Chart refers to an unknown column");
+                }
+            }
+        }
+    }
+
+    /** Available historical chart styles. */
+    public enum ChartStyle {
+        /** Compares discrete categories. */
+        BAR,
+        /** Shows change along an ordered axis. */
+        LINE
+    }
+
+    /**
+     * A chart over the loaded page of a historical table. Rows with different group values
+     * are plotted separately so independent units can keep their own scales.
+     * @param label chart title
+     * @param style chart style
+     * @param categoryColumn zero-based horizontal axis column
+     * @param groupColumn optional zero-based column used to split charts into groups
+     * @param valueColumns zero-based columns containing numeric values or empty cells
+     */
+    public record TableChart(
+        String label, ChartStyle style, int categoryColumn, Integer groupColumn, List<Integer> valueColumns
+    ) {
+        /**
+         * Validates the chart definition.
+         * @param label chart title
+         * @param style chart style
+         * @param categoryColumn horizontal axis column
+         * @param groupColumn optional group column
+         * @param valueColumns numeric columns
+         */
+        public TableChart {
+            checkText(label, 80);
+            Objects.requireNonNull(style);
+            valueColumns = List.copyOf(valueColumns);
+            if (categoryColumn < 0 || groupColumn != null && groupColumn < 0
+                || valueColumns.isEmpty() || valueColumns.size() > 6
+                || valueColumns.stream().anyMatch(index -> index < 0 || index == categoryColumn || index.equals(groupColumn))
+                || Set.copyOf(valueColumns).size() != valueColumns.size()
+                || Integer.valueOf(categoryColumn).equals(groupColumn)) {
+                throw new IllegalArgumentException("Invalid chart columns");
+            }
         }
     }
 
@@ -627,13 +691,24 @@ public final class PluginAnalytics {
      *
      * @param label column heading
      * @param filterKey drill-down filter key, or {@code null} to disable drill-down for this column
+     * @param playerReference whether UUID cells identify players and can link to their profiles
      */
-    public record Column(String label, String filterKey) {
+    public record Column(String label, String filterKey, boolean playerReference) {
+        /**
+         * Creates a regular table column.
+         * @param label column heading
+         * @param filterKey optional drill-down filter key
+         */
+        public Column(String label, String filterKey) {
+            this(label, filterKey, false);
+        }
+
         /**
          * Creates a validated column.
          *
          * @param label column heading
          * @param filterKey drill-down filter key, or {@code null} to disable drill-down for this column
+         * @param playerReference whether UUID cells identify players
          * @throws IllegalArgumentException if the heading or filter key is invalid
          */
         public Column {
