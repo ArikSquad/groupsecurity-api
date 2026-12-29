@@ -17,17 +17,40 @@ import java.util.regex.Pattern;
  * bounds, deduplication, and cooldowns so callers can report safely from hot paths.
  */
 public interface Monitoring {
+    /** Maximum length of a plugin or component source identifier. */
     int MAX_SOURCE_LENGTH = 64;
+
+    /** Maximum length of a metric name. */
     int MAX_METRIC_NAME_LENGTH = 96;
+
+    /** Maximum length of a metric unit label. */
     int MAX_UNIT_LENGTH = 32;
+
+    /** Maximum length of an error report title. */
     int MAX_TITLE_LENGTH = 160;
+
+    /** Maximum length of an error report message. */
     int MAX_MESSAGE_LENGTH = 1000;
+
+    /** Maximum length of an exception class name. */
     int MAX_ERROR_CLASS_LENGTH = 192;
+
+    /** Maximum length of a reported stack trace. */
     int MAX_STACK_TRACE_LENGTH = 4000;
+
+    /** Maximum number of entries in metric tags or error report context. */
     int MAX_TAGS = 16;
+
+    /** Maximum length of a metric tag or error context key. */
     int MAX_TAG_KEY_LENGTH = 48;
+
+    /** Maximum length of a metric tag or error context value. */
     int MAX_TAG_VALUE_LENGTH = 128;
 
+    /**
+     * Pattern for source identifiers and metric names. The first character must be a lowercase
+     * ASCII letter or digit. Later characters may also include {@code .}, {@code _}, and {@code -}.
+     */
     Pattern IDENTIFIER = Pattern.compile("[a-z0-9][a-z0-9._-]*");
 
     /**
