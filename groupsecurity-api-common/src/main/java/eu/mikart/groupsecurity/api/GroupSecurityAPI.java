@@ -7,6 +7,7 @@ import eu.mikart.groupsecurity.api.analytics.PluginAnalytics;
 import eu.mikart.groupsecurity.api.dashboard.DashboardExtensions;
 import eu.mikart.groupsecurity.api.flags.FeatureFlags;
 import eu.mikart.groupsecurity.api.discord.DiscordBridge;
+import eu.mikart.groupsecurity.api.monitoring.Monitoring;
 import eu.mikart.groupsecurity.api.punishment.PunishmentFeed;
 import eu.mikart.groupsecurity.api.event.GroupSecurityEvent;
 import eu.mikart.groupsecurity.api.event.GroupSecurityEventListener;
@@ -179,6 +180,14 @@ public class GroupSecurityAPI {
 		default FeatureFlags featureFlags() {
 			throw new UnsupportedOperationException("Feature flags are unavailable");
 		}
+
+		/**
+		 * Returns the host service for plugin metrics and error alerting.
+		 * @return the runtime monitoring service
+		 */
+		default Monitoring monitoring() {
+			throw new UnsupportedOperationException("Monitoring is unavailable");
+		}
 	}
 
 	/**
@@ -195,6 +204,15 @@ public class GroupSecurityAPI {
 	 */
 	public FeatureFlags featureFlags() {
 		return backend.featureFlags();
+	}
+
+	/**
+	 * Reports runtime metrics and structured error alerts to the host.
+	 * @return the monitoring service
+	 */
+	@NotNull
+	public Monitoring monitoring() {
+		return backend.monitoring();
 	}
 
 	/**
