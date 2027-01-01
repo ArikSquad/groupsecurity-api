@@ -139,6 +139,44 @@ public final class DiscordBridge {
     }
 
     /**
+     * Inspects a player's GroupSecurity authentication status for external Discord flows.
+     *
+     * @param playerUuid the target player UUID
+     * @return a future containing the player's current GroupSecurity login status
+     * @since 1.6.0
+     */
+    @NotNull
+    public CompletableFuture<LoginStatus> getLoginStatus(@NotNull UUID playerUuid) {
+        return operations.getLoginStatus(Objects.requireNonNull(playerUuid, "playerUuid"));
+    }
+
+    /**
+     * Authenticates a player's GroupSecurity session from an external Discord bot using their
+     * configured credential (such as password, PIN, 2FA code, or recovery code).
+     *
+     * @param playerUuid the target player UUID
+     * @param credential the submitted authentication credential
+     * @param actorName the Discord actor display/username for audit logging
+     * @param actorDiscordId the Discord actor user ID for audit logging
+     * @return a future containing the outcome and user-facing message
+     * @since 1.6.0
+     */
+    @NotNull
+    public CompletableFuture<ActionResult> loginPlayer(
+        @NotNull UUID playerUuid,
+        @NotNull String credential,
+        @Nullable String actorName,
+        @Nullable String actorDiscordId
+    ) {
+        return operations.loginPlayer(
+            Objects.requireNonNull(playerUuid, "playerUuid"),
+            Objects.requireNonNull(credential, "credential"),
+            actorName,
+            actorDiscordId
+        );
+    }
+
+    /**
      * Looks up the Minecraft UUID linked to a Discord user ID.
      *
      * @param discordUserId the Discord user ID
@@ -313,6 +351,24 @@ public final class DiscordBridge {
         }
     }
 
+    /**
+     * Snapshot of a player's GroupSecurity authentication state for Discord integrations.
+     *
+     * @param secured whether the player is managed by GroupSecurity
+     * @param registered whether the player has completed initial GroupSecurity registration
+     * @param loggedIn whether the player is currently authenticated
+     * @param discordLoginSupported whether the player's authentication engine supports credential login from Discord
+     * @param engineId the player's configured authentication engine identifier, if secured
+     * @since 1.6.0
+     */
+    public record LoginStatus(
+        boolean secured,
+        boolean registered,
+        boolean loggedIn,
+        boolean discordLoginSupported,
+        @Nullable String engineId
+    ) {}
+
     /** Callback implemented by external Discord bots to receive GroupSecurity alerts. */
     @FunctionalInterface
     public interface DiscordAlertHandler {
@@ -384,5 +440,37 @@ public final class DiscordBridge {
          * @return a future containing the unlink result
          */
         CompletableFuture<ActionResult> unlinkByDiscordId(String discordUserId, @Nullable String actorName);
+
+        /**
+         * Inspects a player's GroupSecurity authentication status.
+         *
+         * @param playerUuid the target player UUID
+         * @return a future containing the player's login status
+         * @since 1.6.0
+         */
+        default CompletableFuture<LoginStatus> getLoginStatus(UUID playerUuid) {
+            return CompletableFuture.completedFuture(new LoginStatus(false, false, false, false, null));
+        }
+
+        /**
+         * Authenticates a player's GroupSecurity session from Discord.
+         *
+         * @param playerUuid the target player UUID
+         * @param credential the submitted credential
+         * @param actorName the Discord actor username for audit logging
+         * @param actorDiscordId the Discord actor user ID for audit logging
+         * @return a future containing the login result
+         * @since 1.6.0
+         */
+        default CompletableFuture<ActionResult> loginPlayer(
+            UUID playerUuid,
+            String credential,
+            @Nullable String actorName,
+            @Nullable String actorDiscordId
+        ) {
+            return CompletableFuture.completedFuture(
+                new ActionResult(false, "Unavailable", "Discord login is unavailable.")
+            );
+        }
     }
 }
