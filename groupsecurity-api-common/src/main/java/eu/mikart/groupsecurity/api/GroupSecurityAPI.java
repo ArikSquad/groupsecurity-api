@@ -9,6 +9,7 @@ import eu.mikart.groupsecurity.api.flags.FeatureFlags;
 import eu.mikart.groupsecurity.api.discord.DiscordBridge;
 import eu.mikart.groupsecurity.api.monitoring.Monitoring;
 import eu.mikart.groupsecurity.api.punishment.PunishmentFeed;
+import eu.mikart.groupsecurity.api.session.SessionHistory;
 import eu.mikart.groupsecurity.api.event.GroupSecurityEvent;
 import eu.mikart.groupsecurity.api.event.GroupSecurityEventListener;
 import eu.mikart.groupsecurity.api.event.GroupSecurityEventRegistration;
@@ -17,10 +18,8 @@ import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.time.Instant;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CompletableFuture;
@@ -125,14 +124,11 @@ public class GroupSecurityAPI {
 		}
 
 		/**
-		 * Reads recorded player connections, server joins, and session starts for the interval.
-		 *
-		 * @param fromEpochMillis inclusive UTC epoch milliseconds
-		 * @param untilEpochMillis exclusive UTC epoch milliseconds
-		 * @return the pending lookup result
+		 * Returns the runtime's session history.
+		 * @return the runtime service
 		 */
-		default CompletableFuture<Set<UUID>> joinedPlayers(long fromEpochMillis, long untilEpochMillis) {
-			return CompletableFuture.failedFuture(new UnsupportedOperationException("Join history is unavailable"));
+		default SessionHistory sessionHistory() {
+			throw new UnsupportedOperationException("Session history is unavailable");
 		}
 
 		/**
@@ -204,23 +200,14 @@ public class GroupSecurityAPI {
 	}
 
 	/**
-	 * Returns the distinct player UUIDs with a recorded network connection, server join, or session start.
-	 * Results reflect the connection and session history retained by this GroupSecurity installation.
+	 * Accesses asynchronous session and connection history.
 	 *
-	 * @param from inclusive beginning of the interval
-	 * @param until exclusive end of the interval
-	 * @return a future with an immutable set of matching player UUIDs
-	 * @throws IllegalArgumentException if the interval is empty, reversed, or uses sub-millisecond boundaries
+	 * @return the runtime session history service
 	 * @since 1.5.1
 	 */
 	@NotNull
-	public CompletableFuture<Set<UUID>> joinedPlayers(@NotNull Instant from, @NotNull Instant until) {
-		long start = from.toEpochMilli();
-		long end = until.toEpochMilli();
-		if (start >= end || from.getNano() % 1_000_000 != 0 || until.getNano() % 1_000_000 != 0) {
-			throw new IllegalArgumentException("Expected a non-empty join history interval with millisecond boundaries");
-		}
-		return backend.joinedPlayers(start, end);
+	public SessionHistory sessionHistory() {
+		return backend.sessionHistory();
 	}
 
 	/**
