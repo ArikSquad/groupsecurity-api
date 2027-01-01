@@ -17,8 +17,10 @@ import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.time.Instant;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CompletableFuture;
@@ -123,6 +125,17 @@ public class GroupSecurityAPI {
 		}
 
 		/**
+		 * Reads recorded player connections, server joins, and session starts for the interval.
+		 *
+		 * @param fromEpochMillis inclusive UTC epoch milliseconds
+		 * @param untilEpochMillis exclusive UTC epoch milliseconds
+		 * @return the pending lookup result
+		 */
+		default CompletableFuture<Set<UUID>> joinedPlayers(long fromEpochMillis, long untilEpochMillis) {
+			return CompletableFuture.failedFuture(new UnsupportedOperationException("Join history is unavailable"));
+		}
+
+		/**
 		 * Looks up a user by identifier.
 		 *
 		 * @param uuid the player identifier
@@ -188,6 +201,26 @@ public class GroupSecurityAPI {
 		default Monitoring monitoring() {
 			throw new UnsupportedOperationException("Monitoring is unavailable");
 		}
+	}
+
+	/**
+	 * Returns the distinct player UUIDs with a recorded network connection, server join, or session start.
+	 * Results reflect the connection and session history retained by this GroupSecurity installation.
+	 *
+	 * @param from inclusive beginning of the interval
+	 * @param until exclusive end of the interval
+	 * @return a future with an immutable set of matching player UUIDs
+	 * @throws IllegalArgumentException if the interval is empty, reversed, or uses sub-millisecond boundaries
+	 * @since 1.5.1
+	 */
+	@NotNull
+	public CompletableFuture<Set<UUID>> joinedPlayers(@NotNull Instant from, @NotNull Instant until) {
+		long start = from.toEpochMilli();
+		long end = until.toEpochMilli();
+		if (start >= end || from.getNano() % 1_000_000 != 0 || until.getNano() % 1_000_000 != 0) {
+			throw new IllegalArgumentException("Expected a non-empty join history interval with millisecond boundaries");
+		}
+		return backend.joinedPlayers(start, end);
 	}
 
 	/**
